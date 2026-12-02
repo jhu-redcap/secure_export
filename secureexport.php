@@ -59,6 +59,31 @@ class secureexport extends AbstractExternalModule
     function redcap_every_page_top($project_id)
     {
 
+        // Block direct downloads from File Upload fields before REDCap serves the file.
+        // The normal File Upload link includes field_name; other DataEntry/file_download.php uses are left alone.
+        if (PAGE == 'DataEntry/file_download.php' && !empty($_GET['field_name'])) {
+            if ($this->checkRestrictions('file-upload-download-sys', 'file-upload-download-prj')) {
+                $docId = trim((string) ($_GET['id'] ?? ''));
+                $allowedRaw = $this->getProjectSetting('doc-id-exclusion') ?: '';
+
+                if (is_array($allowedRaw)) {
+                    $allowedDocIds = array_values(array_filter(array_map('trim', array_map('strval', $allowedRaw))));
+                } else {
+                    $allowedDocIds = array_values(array_filter(preg_split('/[\s,]+/', trim((string) $allowedRaw))));
+                }
+
+                // Existing project-level document exemptions also apply to File Upload field downloads.
+                if ($docId === '' || !in_array($docId, $allowedDocIds, true)) {
+                    http_response_code(403);
+                    header('Content-Type: text/plain; charset=UTF-8');
+                    echo 'Download blocked. Restricted to Secure Research Environment (SRE) IP address ranges.';
+                    exit;
+                }
+            }
+
+            return;
+        }
+
         // Block Items on the Data Export page
         if (PAGE == 'DataExport/index.php')
         {
@@ -448,40 +473,49 @@ class secureexport extends AbstractExternalModule
 
     function redcap_data_entry_form($project_id, $record, $instrument, $event_id, $group_id, $repeat_instance)
     {
-        //if ($this->isSuperUser()){
-        //    $SuperuserBlockSetting = $this->getSystemSetting('allow-super-users');
-        //    if($SuperuserBlockSetting){
-        //        return;
-        //    }
-        //}
-        //echo 'instrument-page';
-        if (!$this->checkRestrictions('pdf-export-sys', 'pdf-export-prj')) {
+        // Data Entry has two independent Secure Export restrictions:
+        //   1. PDF exports containing saved data
+        //   2. Files stored in File Upload fields
+        // Do not return based on only one setting, because either restriction may be enabled independently.
+        $blockPdfDownloads = $this->checkRestrictions('pdf-export-sys', 'pdf-export-prj');
+        $blockFileUploadDownloads = $this->checkRestrictions('file-upload-download-sys', 'file-upload-download-prj');
+
+        if (!$blockPdfDownloads && !$blockFileUploadDownloads) {
             return;
         }
-        //Hide PDF download options on Data Entry Page------------------------------------------------------------------------------------
+
         $tooltip = $this->getSystemSetting('export_tab_tooltip') ?: $this->defaultTooltip;
-        //$isRestricted = $this->checkRestrictions();
-        $this->includeJs('js/pdf-drpdwn-restrictions.js');
-        $this->initializeJavascriptModuleObject();
+        $allowedDocIds = $this->getProjectSetting('doc-id-exclusion') ?: [];
+
+        // Load only the JavaScript needed for the restrictions that are active.
+        if ($blockPdfDownloads) {
+            $this->includeJs('js/pdf-drpdwn-restrictions.js');
+        }
+
+        if ($blockFileUploadDownloads) {
+            $this->includeJs('js/disable-file-upload-downloads.js');
+        }
+
         ?>
         <link rel="stylesheet" type="text/css" href="<?php echo $this->getUrl('css/SERcss.css'); ?>">
         <script>
             $(document).ready(function () {
-                const module = <?=$this->getJavascriptModuleObjectName()?>;
-                //const isRestricted = <?= json_encode($isRestricted) ?>;
-                    //console.log("ISrestricted data entry",isRestricted);
                 const tooltipText = <?= json_encode($tooltip) ?>;
-                //if (isRestricted) {
-                    window.JHU_PdfRestrictions.disable(tooltipText);
-                //}
+                const allowedDocIds = <?= json_encode($allowedDocIds) ?>;
+                const blockPdfDownloads = <?= json_encode($blockPdfDownloads) ?>;
+                const blockFileUploadDownloads = <?= json_encode($blockFileUploadDownloads) ?>;
 
+                if (blockPdfDownloads && window.JHU_PdfRestrictions?.disable) {
+                    window.JHU_PdfRestrictions.disable(tooltipText);
+                }
+
+                if (blockFileUploadDownloads && window.JHU_FileUploadRestrictions?.disable) {
+                    window.JHU_FileUploadRestrictions.disable(tooltipText, allowedDocIds);
+                }
             });
         </script>
         <?php
-        return;
-        //---------------------------------------------------------------------------------------------------------------------------------
     }
-
 
 
     private function includeJs($path)

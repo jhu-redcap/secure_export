@@ -1,0 +1,143 @@
+(function () {
+    'use strict';
+
+    const DEFAULT_TOOLTIP =
+        'Institutional policies limit data exports/downloads to Secure Research Environments (SRE\'s). Your current IP address is not within an approved SRE IP range. Export features are disabled.';
+
+    const DOWNLOAD_SELECTOR =
+        'tr[fieldtype="file"] a.filedownloadlink[href*="DataEntry/file_download.php"], ' +
+        'a.filedownloadlink[href*="DataEntry/file_download.php"]';
+
+    function normalizeAllowedIds(allowedIds) {
+        if (Array.isArray(allowedIds)) {
+            return allowedIds
+                .flatMap(value => String(value).split(/[\s,]+/))
+                .map(value => value.trim())
+                .filter(Boolean);
+        }
+
+        return String(allowedIds || '')
+            .split(/[\s,]+/)
+            .map(value => value.trim())
+            .filter(Boolean);
+    }
+
+    function getDocumentId(link) {
+        if (!link) return null;
+
+        const rawHref = link.dataset.jhuOriginalHref || link.getAttribute('href') || '';
+
+        try {
+            const url = new URL(rawHref, window.location.href);
+            return url.searchParams.get('id');
+        } catch (err) {
+            const match = rawHref.match(/[?&]id=(\d+)/i);
+            return match ? match[1] : null;
+        }
+    }
+
+    function isDownloadLink(link) {
+        if (!link || link.tagName !== 'A') return false;
+        if (link.dataset.jhuFileUploadBlocked === '1') return true;
+
+        const href = link.getAttribute('href') || '';
+        return link.classList.contains('filedownloadlink') &&
+            href.includes('DataEntry/file_download.php');
+    }
+
+    function isExemptDocument(link, allowedDocIds) {
+        const docId = getDocumentId(link);
+        return docId !== null && allowedDocIds.includes(String(docId));
+    }
+
+    function makeBanIcon() {
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-ban jhu-ban-icon';
+        icon.style.color = '#C00000';
+        icon.style.marginRight = '6px';
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
+    }
+
+    function decorateLink(link, tooltipText, allowedDocIds) {
+        if (!link || link.dataset.jhuFileUploadBlocked === '1') return;
+        if (isExemptDocument(link, allowedDocIds)) return;
+
+        const originalHref = link.getAttribute('href') || '';
+        const originalOnclick = link.getAttribute('onclick') || '';
+
+        link.dataset.jhuFileUploadBlocked = '1';
+        link.dataset.jhuOriginalHref = originalHref;
+        if (originalOnclick) {
+            link.dataset.jhuOriginalOnclick = originalOnclick;
+        }
+
+        link.setAttribute('title', tooltipText);
+        link.setAttribute('aria-disabled', 'true');
+        link.setAttribute('href', 'javascript:void(0);');
+        link.removeAttribute('onclick');
+        link.removeAttribute('target');
+
+        link.classList.add('jhu-disabled-link');
+        link.style.cursor = 'not-allowed';
+        link.style.opacity = '0.65';
+        link.style.textDecoration = 'none';
+
+        if (!link.querySelector('.jhu-ban-icon')) {
+            link.insertBefore(makeBanIcon(), link.firstChild);
+        }
+    }
+
+    function scanAndDecorate(tooltipText, allowedDocIds) {
+        document.querySelectorAll(DOWNLOAD_SELECTOR).forEach(function (link) {
+            decorateLink(link, tooltipText, allowedDocIds);
+        });
+    }
+
+    function blockEvent(e, allowedDocIds) {
+        const link = e.target.closest('a');
+        if (!isDownloadLink(link)) return;
+        if (isExemptDocument(link, allowedDocIds)) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return false;
+    }
+
+    function disable(tooltipText, allowedIds) {
+        const finalTooltip =
+            (typeof tooltipText === 'string' && tooltipText.trim() !== '')
+                ? tooltipText
+                : DEFAULT_TOOLTIP;
+
+        const allowedDocIds = normalizeAllowedIds(allowedIds);
+
+        scanAndDecorate(finalTooltip, allowedDocIds);
+
+        ['click', 'mousedown', 'mouseup'].forEach(function (eventName) {
+            document.addEventListener(eventName, function (e) {
+                blockEvent(e, allowedDocIds);
+            }, true);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                blockEvent(e, allowedDocIds);
+            }
+        }, true);
+
+        const observer = new MutationObserver(function () {
+            scanAndDecorate(finalTooltip, allowedDocIds);
+        });
+
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+    }
+
+    window.JHU_FileUploadRestrictions = {
+        disable: disable
+    };
+})();

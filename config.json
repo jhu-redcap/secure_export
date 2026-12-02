@@ -96,6 +96,12 @@
       "type": "checkbox"
     },
     {
+      "key": "file-upload-download-sys",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Field Downloads (Data Entry Forms)",
+      "required": false,
+      "type": "checkbox"
+    },
+    {
       "key": "file-repo-share-sys",
       "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Repository Share Icons",
       "required": false,
@@ -219,6 +225,12 @@
     {
       "key": "file-repo-download-prj",
       "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Repository Download Options",
+      "required": false,
+      "type": "checkbox"
+    },
+    {
+      "key": "file-upload-download-prj",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Field Downloads (Data Entry Forms)",
       "required": false,
       "type": "checkbox"
     },
