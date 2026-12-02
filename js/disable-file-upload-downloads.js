@@ -8,6 +8,13 @@
         'tr[fieldtype="file"] a.filedownloadlink[href*="DataEntry/file_download.php"], ' +
         'a.filedownloadlink[href*="DataEntry/file_download.php"]';
 
+    // Scope Send-It to file upload containers, not unrelated REDCap sharing links.
+    const SENDIT_SELECTOR = '.fileupload-container .sendit-lnk a';
+
+    function isSendItLink(link) {
+        return !!link && link.tagName === 'A' && link.matches(SENDIT_SELECTOR);
+    }
+
     function normalizeAllowedIds(allowedIds) {
         if (Array.isArray(allowedIds)) {
             return allowedIds
@@ -24,6 +31,13 @@
 
     function getDocumentId(link) {
         if (!link) return null;
+
+        // Send-It passes the document ID as its first argument (e.g. popupSendIt(80,3)).
+        if (isSendItLink(link)) {
+            const handler = link.getAttribute('onclick') || link.dataset.jhuOriginalOnclick || '';
+            const match = handler.match(/\bpopupSendIt\s*\(\s*['"]?(\d+)['"]?\s*,/);
+            return match ? match[1] : null;
+        }
 
         const rawHref = link.dataset.jhuOriginalHref || link.getAttribute('href') || '';
 
@@ -84,19 +98,25 @@
         link.style.textDecoration = 'none';
 
         if (!link.querySelector('.jhu-ban-icon')) {
-            link.insertBefore(makeBanIcon(), link.firstChild);
+            // Replace only the Send-It envelope; keep its translated label intact.
+            const envelope = isSendItLink(link) ? link.querySelector('i.fa-envelope') : null;
+            if (envelope) {
+                envelope.replaceWith(makeBanIcon());
+            } else {
+                link.insertBefore(makeBanIcon(), link.firstChild);
+            }
         }
     }
 
     function scanAndDecorate(tooltipText, allowedDocIds) {
-        document.querySelectorAll(DOWNLOAD_SELECTOR).forEach(function (link) {
+        document.querySelectorAll(DOWNLOAD_SELECTOR + ", " + SENDIT_SELECTOR).forEach(function (link) {
             decorateLink(link, tooltipText, allowedDocIds);
         });
     }
 
     function blockEvent(e, allowedDocIds) {
-        const link = e.target.closest('a');
-        if (!isDownloadLink(link)) return;
+        const link = e.target instanceof Element ? e.target.closest('a') : null;
+        if (!isDownloadLink(link) && !isSendItLink(link)) return;
         if (isExemptDocument(link, allowedDocIds)) return;
 
         e.preventDefault();
@@ -115,7 +135,7 @@
 
         scanAndDecorate(finalTooltip, allowedDocIds);
 
-        ['click', 'mousedown', 'mouseup'].forEach(function (eventName) {
+        ['click', 'auxclick', 'mousedown', 'mouseup'].forEach(function (eventName) {
             document.addEventListener(eventName, function (e) {
                 blockEvent(e, allowedDocIds);
             }, true);
