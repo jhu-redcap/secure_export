@@ -84,6 +84,32 @@ class secureexport extends AbstractExternalModule
             return;
         }
 
+        // Block bulk ZIP downloads of uploaded files, regardless of the originating page.
+        if (PAGE == 'DataExport/file_export_zip.php') {
+            if ($this->checkRestrictions('file-upload-download-sys', 'file-upload-download-prj')) {
+                http_response_code(403);
+                header('Content-Type: text/plain; charset=UTF-8');
+                echo 'Download blocked. Restricted to Secure Research Environment (SRE) IP address ranges.';
+                exit;
+            }
+            return;
+        }
+
+        // Apply independently of the report/PDF export settings and their early returns.
+        if (PAGE == 'DataExport/index.php' &&
+            $this->checkRestrictions('file-upload-download-sys', 'file-upload-download-prj')) {
+            $tooltip = $this->getSystemSetting('export_tab_tooltip') ?: $this->defaultTooltip;
+            $this->includeJs('js/disable-report-file-downloads.js');
+            ?>
+            <link rel="stylesheet" type="text/css" href="<?= $this->getUrl('css/SERcss.css') ?>">
+            <script>
+                $(function () {
+                    window.JHU_ReportFileRestrictions?.disable(<?= json_encode($tooltip, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
+                });
+            </script>
+            <?php
+        }
+
         // Block Items on the Data Export page
         if (PAGE == 'DataExport/index.php')
         {

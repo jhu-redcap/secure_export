@@ -97,7 +97,7 @@
     },
     {
       "key": "file-upload-download-sys",
-      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Field Downloads (Data Entry Forms)",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Downloads (Data Entry Forms and Bulk ZIP Exports)",
       "required": false,
       "type": "checkbox"
     },
@@ -230,7 +230,7 @@
     },
     {
       "key": "file-upload-download-prj",
-      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Field Downloads (Data Entry Forms)",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File Upload Downloads (Data Entry Forms and Bulk ZIP Exports)",
       "required": false,
       "type": "checkbox"
     },
