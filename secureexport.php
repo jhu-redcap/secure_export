@@ -463,6 +463,26 @@ class secureexport extends AbstractExternalModule
             return;
         }
 
+        // Restrict the export controls on the Randomization Dashboard and Setup pages.
+        if (in_array(PAGE, ['Randomization/dashboard.php', 'Randomization/index.php'], true)) {
+            if (!$this->checkRestrictions('randomization-exports-sys', 'randomization-exports-prj')) {
+                return;
+            }
+
+            $tooltip = $this->getSystemSetting('export_tab_tooltip') ?: $this->defaultTooltip;
+            $this->includeJs('js/disable-randomization-exports.js');
+            ?>
+            <script>
+                $(function () {
+                    window.JHU_RandomizationExportRestrictions.disable(
+                        <?= json_encode($tooltip, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?>
+                    );
+                });
+            </script>
+            <?php
+            return;
+        }
+
         // Block PDF dropdown options on instrument/survey pages
         $pdfPages = [
                 //'DataEntry/index.php',

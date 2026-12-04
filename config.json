@@ -174,6 +174,12 @@
       "type": "checkbox"
     },
     {
+      "key": "randomization-exports-sys",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Randomization Dashboard Export &amp; Allocation Table Download",
+      "required": false,
+      "type": "checkbox"
+    },
+    {
       "key": "acg-id-exclusion",
       "name": "<b><u>OPTIONAL:</u> Exempt Access Control Groups</b> (<u>not</u> restricted to SRE's)<ul><li>Enter one ACG ID per line (e.g., <font color='#800000'>G-7AC10535A0E7B</font>)</li></ul>",
       "type": "textarea"
@@ -303,6 +309,12 @@
     {
       "key": "mobile-app-prj",
       "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Mobile App Data Dump & App Log Exports",
+      "required": false,
+      "type": "checkbox"
+    },
+    {
+      "key": "randomization-exports-prj",
+      "name": "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Randomization Dashboard Export &amp; Allocation Table Download",
       "required": false,
       "type": "checkbox"
     }
